@@ -7243,7 +7243,7 @@
                 <span class="sort-trigger-leading" aria-hidden="true"><i data-lucide="sliders-horizontal"></i></span>
                 <span class="sort-trigger-value">
                   <span class="sort-trigger-kicker">Sort by</span>
-                  <span id="sortTriggerValue">Relevance</span>
+                  <span id="sortTriggerValue">Newest</span>
                 </span>
                 <span class="sort-trigger-caret" aria-hidden="true"><i data-lucide="chevron-down"></i></span>
               </button>
@@ -7254,14 +7254,14 @@
                   <span class="sort-search-key" aria-hidden="true">Type</span>
                 </label>
                 <div class="sort-options" id="sortOptionsList" role="listbox" aria-labelledby="sortLabel">
-                <button class="sort-option" type="button" role="option" data-sort="relevance" aria-selected="true">
+                <button class="sort-option" type="button" role="option" data-sort="relevance" aria-selected="false">
                   <span class="sort-option-icon" aria-hidden="true"><i data-lucide="list-filter"></i></span>
                   <span class="sort-option-copy"><strong>Relevance</strong><small>Best matches first</small></span>
                   <span class="sort-option-check" aria-hidden="true"><i data-lucide="check"></i></span>
                 </button>
-                <button class="sort-option" type="button" role="option" data-sort="newest" aria-selected="false">
+                <button class="sort-option" type="button" role="option" data-sort="newest" aria-selected="true">
                   <span class="sort-option-icon" aria-hidden="true"><i data-lucide="clock-3"></i></span>
-                  <span class="sort-option-copy"><strong>Newest</strong><small>Most recent first</small></span>
+                  <span class="sort-option-copy"><strong>Newest</strong><small>Recently added or edited first</small></span>
                   <span class="sort-option-check" aria-hidden="true"><i data-lucide="check"></i></span>
                 </button>
                 <button class="sort-option" type="button" role="option" data-sort="title" aria-selected="false">
@@ -7274,7 +7274,7 @@
               </div>
               <select id="sortSelect" class="visually-hidden" tabindex="-1" aria-hidden="true">
                 <option value="relevance">Relevance</option>
-                <option value="newest">Newest</option>
+                <option value="newest" selected>Newest</option>
                 <option value="title">Title</option>
               </select>
             </div>
@@ -7886,7 +7886,7 @@
       lastGenerated: null,
       kind: "all",
       browseMode: true,
-      sort: "relevance",
+      sort: "newest",
       editingId: null,
       // When an edit is launched from a card's detail modal, this holds that
       // entry's id so closing the compose view (save or cancel) can drop the
@@ -8765,9 +8765,15 @@
     function getTimestamp(value) {
       if (!value) return 0;
       if (typeof value === "string") return new Date(value).getTime() || 0;
+      if (typeof value.seconds === "number") {
+        return value.seconds * 1000 + (Number(value.nanoseconds) || 0) / 1e6;
+      }
       if (typeof value.toDate === "function") return value.toDate().getTime();
-      if (typeof value.seconds === "number") return value.seconds * 1000;
       return Number(value) || 0;
+    }
+
+    function getEntryActivityTimestamp(entry) {
+      return Math.max(getTimestamp(entry.createdAt), getTimestamp(entry.updatedAt));
     }
 
     function formatDate(value) {
@@ -8955,7 +8961,7 @@
       }
 
       if (state.sort === "newest") {
-        rows.sort((a, b) => getTimestamp(b.entry.createdAt) - getTimestamp(a.entry.createdAt));
+        rows.sort((a, b) => getEntryActivityTimestamp(b.entry) - getEntryActivityTimestamp(a.entry));
       }
 
       if (state.sort === "title") {
@@ -9101,6 +9107,7 @@
       els.sortTriggerValue.textContent = chosenLabel ? chosenLabel.textContent.trim() : chosen.textContent.trim();
       options.forEach((option) => option.setAttribute("aria-selected", String(option === chosen)));
       els.sortSelect.value = value;
+      els.librarySortSelect.value = value;
       return true;
     }
 
@@ -12127,7 +12134,7 @@
         if (!event.target.closest(".side-sort-menu")) setSortOpen(false);
       });
 
-      chooseSort(els.sortSelect.value);
+      syncSortControl(state.sort);
 
       els.entryImageUrl.addEventListener("input", () => {
         renderImagePreview(els.entryImageUrl.value.trim());
